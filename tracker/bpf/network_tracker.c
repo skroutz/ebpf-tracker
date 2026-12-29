@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0
 // BPF CO-RE network tracker: TCP connect + UDP send/recv
 
+// bpftool can emit nested forward declarations in the generated kernel header.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wmissing-declarations"
 #include "vmlinux.h"
+#pragma clang diagnostic pop
+
 #include <bpf/bpf_helpers.h>
 #include <bpf/bpf_tracing.h>
 #include <bpf/bpf_core_read.h>
