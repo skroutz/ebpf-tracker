@@ -162,21 +162,20 @@ permissions:
 
 ## Building
 
-### Prerequisites (Linux only)
+### Prerequisites (Ubuntu 26.04)
+
+Use Go 1.26 and a kernel with BTF available at `/sys/kernel/btf/vmlinux`. The tracker module pins `bpf2go`.
 
 ```bash
-sudo apt-get install clang llvm libelf-dev libbpf-dev linux-headers-$(uname -r)
-# bpftool: locate the real binary (the wrapper script can fail on some kernels)
-BPFTOOL=$(find /usr/lib/linux-tools -name bpftool 2>/dev/null | head -1)
-sudo ln -sf "$BPFTOOL" /usr/local/bin/bpftool
-
-go install github.com/cilium/ebpf/cmd/bpf2go@v0.21.0
+sudo apt-get update
+sudo apt-get install bpftool clang llvm libelf-dev libbpf-dev
+/usr/sbin/bpftool version
 ```
 
 ### Build the tracker binary
 
 ```bash
-make build
+make build BPFTOOL=/usr/sbin/bpftool
 # → tracker/ebpf-tracker  (static ELF, no dependencies)
 ```
 
@@ -197,15 +196,9 @@ npm run build
 
 ## CI/CD
 
-Pushing to `main` (excluding changes to `test-tracker.yml`) or to a `v*` tag triggers `.github/workflows/build-and-publish.yml`:
+On every PR and push to `main`, CI runs Go unit tests, runs `go vet` and builds the Linux tracker on Ubuntu 26.04 with read-only permissions. CI and the release workflow use the same local build action to generate BPF bindings and compile the static binary.
 
-**`build`** (`permissions: contents: read, packages: write`):
-1. Generates `vmlinux.h` from the runner kernel's BTF
-2. Compiles the C eBPF program and generates the Go skeleton via `bpf2go@v0.22.0`
-3. Runs unit tests (`go test ./internal/...`)
-4. Builds a fully static Go binary (`CGO_ENABLED=0`)
-5. Pushes the binary to `ghcr.io/skroutz/ebpf-tracker:latest` as an OCI artifact via [ORAS](https://oras.land)
-6. Rebuilds the Node.js action dist and verifies it compiles cleanly
+Pushing a `v*` tag triggers `.github/workflows/build-and-publish.yml`. It builds the tracker, runs unit tests, publishes the OCI artifact to GHCR under the version, commit SHA and `latest`, signs it with cosign and rebuilds the Node.js action.
 
 `.github/workflows/check-dist.yml` runs on every PR and push to `main` to ensure the checked-in `dist/` matches what `npm run build` produces. PRs that modify `src/` **must** include a rebuilt `dist/`.
 
